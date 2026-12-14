@@ -1,12 +1,17 @@
 # Student Early Alert
 
 [![CI](https://github.com/AidaDaniyarova/student-early-alert/actions/workflows/ci.yml/badge.svg)](https://github.com/AidaDaniyarova/student-early-alert/actions/workflows/ci.yml)
+[![Deploy](https://github.com/AidaDaniyarova/student-early-alert/actions/workflows/deploy.yml/badge.svg)](https://github.com/AidaDaniyarova/student-early-alert/actions/workflows/deploy.yml)
 
 A web application that helps university personal tutors spot students who may be struggling, using
 attendance and assessment data, so support can be offered early rather than after a module is failed.
 
 Built with **ASP.NET Core MVC (.NET 10), Entity Framework Core, SQL Server and ASP.NET Identity**.
 All people and data in the demo are synthetic.
+
+**Live demo:** https://student-early-alert-3d19cd.azurewebsites.net (Azure App Service + Azure SQL, free tier,
+so the first request after a quiet period can take up to a minute while the database wakes up).
+Sign in as `tutor1@demo.local`, `support@demo.local` or `admin@demo.local`, password `Demo!2026`.
 
 ![Tutor dashboard](docs/screenshots/dashboard.png)
 
@@ -117,4 +122,4 @@ full stack against SQL Server and calls `/health`.
 - [x] Step 1: solution structure, data model, migrations, roles, Docker, CI
 - [x] Step 2: alert generation and tutor notes (commands), Blazor Server tutor dashboard, import Web API, Dapper/T-SQL reports, SASS
 - [x] Step 3: performance (caching, compression, MiniProfiler), deploy to Azure App Service + Azure SQL with CD
-- [ ] Step 4: documentation (architecture decisions, GDPR data handling), screenshots, live demo link
+- [x] Step 4: documentation (architecture decisions, GDPR data handling), screenshots, live demo link
