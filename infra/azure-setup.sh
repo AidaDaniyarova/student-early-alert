@@ -85,13 +85,24 @@ TENANT_ID="$(az account show --query tenantId -o tsv)"
 CLIENT_ID="$(az ad app list --display-name "github-$APP" --query "[0].appId" -o tsv 2>/dev/null || true)"
 if [ -n "$CLIENT_ID" ] || { CLIENT_ID="$(az ad app create --display-name "github-$APP" --query appId -o tsv 2>/tmp/ad-error.txt)" && [ -n "$CLIENT_ID" ]; }; then
   az ad sp show --id "$CLIENT_ID" -o none 2>/dev/null || az ad sp create --id "$CLIENT_ID" -o none
-  az ad app federated-credential list --id "$CLIENT_ID" --query "[?name=='github-production']" -o tsv | grep -q . || \
-  az ad app federated-credential create --id "$CLIENT_ID" -o none --parameters "{
-    \"name\": \"github-production\",
-    \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"repo:$REPO:environment:production\",
-    \"audiences\": [\"api://AzureADTokenExchange\"]
-  }"
+  # GitHub now puts immutable IDs in the OIDC subject (repo:owner@<owner-id>/name@<repo-id>:...).
+  # Register both that form and the classic name-only form, so either token format is accepted.
+  REPO_IDS="$(curl -fsSL "https://api.github.com/repos/$REPO" | python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["owner"]["id"], r["id"])' || true)"
+  SUBJECTS="github-production=repo:$REPO:environment:production"
+  if [ -n "$REPO_IDS" ]; then
+    read -r OWNER_ID REPO_ID <<<"$REPO_IDS"
+    SUBJECTS="$SUBJECTS github-production-ids=repo:${REPO%%/*}@$OWNER_ID/${REPO##*/}@$REPO_ID:environment:production"
+  fi
+  for pair in $SUBJECTS; do
+    NAME="${pair%%=*}"; SUBJECT="${pair#*=}"
+    az ad app federated-credential list --id "$CLIENT_ID" --query "[?name=='$NAME']" -o tsv | grep -q . || \
+    az ad app federated-credential create --id "$CLIENT_ID" -o none --parameters "{
+      \"name\": \"$NAME\",
+      \"issuer\": \"https://token.actions.githubusercontent.com\",
+      \"subject\": \"$SUBJECT\",
+      \"audiences\": [\"api://AzureADTokenExchange\"]
+    }"
+  done
   APP_ID="$(az webapp show -g "$RG" -n "$APP" --query id -o tsv)"
   # Retry: a new service principal can take a few seconds to become visible to role assignments.
   for i in 1 2 3 4 5; do
