@@ -7,7 +7,7 @@ namespace EarlyAlert.Application.Students;
 public sealed record GetStudentDetailQuery(int StudentId) : IQuery<StudentDetail?>;
 
 public sealed record StudentDetail(
-    int Id, string StudentNumber, string FullName, string Email, string Programme, int YearOfStudy, string? PersonalTutorId,
+    int Id, string StudentNumber, string FullName, string Email, string Programme, int YearOfStudy, string? PersonalTutorId, bool IsActive,
     IReadOnlyList<AlertItem> Alerts,
     IReadOnlyList<ModuleSummary> Modules,
     IReadOnlyList<NoteItem> Notes);
@@ -58,7 +58,7 @@ public sealed class GetStudentDetailHandler(IApplicationDbContext db) : IQueryHa
             .ToListAsync(ct);
 
         return new StudentDetail(
-            s.Id, s.StudentNumber, s.FullName, s.Email, s.Programme, s.YearOfStudy, s.PersonalTutorId,
+            s.Id, s.StudentNumber, s.FullName, s.Email, s.Programme, s.YearOfStudy, s.PersonalTutorId, s.IsActive,
             alerts,
             modules.Select(m => new ModuleSummary(m.Code, m.Title, m.Sessions, m.Attended, m.Absent,
                 m.Marks.Select(x => new MarkItem(x.Title, x.DueDate, x.Sub?.SubmittedAtUtc != null, x.Sub?.Mark)).ToList())).ToList(),
