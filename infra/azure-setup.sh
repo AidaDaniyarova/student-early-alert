@@ -34,6 +34,11 @@ else
   echo "    Trying $RUNTIME anyway (override with RUNTIME=...)."
 fi
 
+echo "==> Registering resource providers (needed once on a new subscription, takes a minute or two)"
+for ns in Microsoft.Web Microsoft.Sql; do
+  az provider register --namespace "$ns" --wait -o none
+done
+
 echo "==> Resource group $RG in $LOCATION"
 az group create -n "$RG" -l "$LOCATION" -o none
 
