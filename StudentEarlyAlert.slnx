@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EarlyAlert.Application/EarlyAlert.Application.csproj" />
+    <Project Path="src/EarlyAlert.Domain/EarlyAlert.Domain.csproj" />
+    <Project Path="src/EarlyAlert.Infrastructure/EarlyAlert.Infrastructure.csproj" />
+    <Project Path="src/EarlyAlert.Web/EarlyAlert.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EarlyAlert.Tests/EarlyAlert.Tests.csproj" />
+  </Folder>
+</Solution>

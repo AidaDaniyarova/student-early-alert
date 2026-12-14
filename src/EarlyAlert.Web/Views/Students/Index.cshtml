@@ -1,0 +1,67 @@
+@model EarlyAlert.Application.Students.PagedResult<EarlyAlert.Application.Students.StudentListItem>
+@using EarlyAlert.Domain.Entities
+@{
+    ViewData["Title"] = "Students";
+    var search = ViewData["Search"] as string;
+    var mine = (bool)(ViewData["Mine"] ?? false);
+}
+
+<h1>@(mine ? "My tutees" : "All students")</h1>
+
+<form method="get" class="row g-2 mb-3" role="search">
+    <div class="col-sm-6">
+        <label for="search" class="visually-hidden">Search by name or student number</label>
+        <input id="search" name="search" value="@search" class="form-control" placeholder="Name or student number" />
+    </div>
+    <input type="hidden" name="mine" value="@mine.ToString().ToLowerInvariant()" />
+    <div class="col-auto"><button class="btn btn-primary" type="submit">Search</button></div>
+</form>
+
+<p class="text-muted">@Model.TotalCount student(s)</p>
+
+<table class="table table-hover align-middle">
+    <caption class="visually-hidden">Students with their open alert count</caption>
+    <thead>
+        <tr>
+            <th scope="col">Student number</th>
+            <th scope="col">Name</th>
+            <th scope="col">Programme</th>
+            <th scope="col">Year</th>
+            <th scope="col">Open alerts</th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var s in Model.Items)
+    {
+        var badge = s.HighestOpenSeverity switch
+        {
+            AlertSeverity.High => "bg-danger",
+            AlertSeverity.Medium => "bg-warning text-dark",
+            AlertSeverity.Low => "bg-info text-dark",
+            _ => "bg-success"
+        };
+        <tr>
+            <td>@s.StudentNumber</td>
+            <td>@s.FullName</td>
+            <td>@s.Programme</td>
+            <td>@s.YearOfStudy</td>
+            <td><span class="badge @badge">@(s.OpenAlerts == 0 ? "None" : $"{s.OpenAlerts} ({s.HighestOpenSeverity})")</span></td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Student list pages">
+        <ul class="pagination">
+            @for (var p = 1; p <= Model.TotalPages; p++)
+            {
+                <li class="page-item @(p == Model.Page ? "active" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-page="@p" asp-route-search="@search" asp-route-mine="@mine"
+                       aria-current="@(p == Model.Page ? "page" : null)">@p</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}

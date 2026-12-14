@@ -1,0 +1,28 @@
+@{
+    ViewData["Title"] = "Home";
+}
+
+<div class="py-4">
+    <h1 class="display-5">Student Early Alert</h1>
+    <p class="lead">
+        Helps personal tutors spot students who may be struggling, using attendance and assessment data,
+        so support can be offered early rather than after a module is failed.
+    </p>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <a class="btn btn-primary" asp-controller="Students" asp-action="Index">View students</a>
+    }
+    else
+    {
+        <a class="btn btn-primary" asp-area="Identity" asp-page="/Account/Login">Sign in</a>
+        <section class="mt-4" aria-labelledby="demo-accounts">
+            <h2 id="demo-accounts" class="h5">Demo accounts</h2>
+            <p>All data is synthetic. Password for every account: <code>Demo!2026</code></p>
+            <ul>
+                <li><code>tutor1@demo.local</code>: personal tutor (sees own tutees)</li>
+                <li><code>support@demo.local</code>: student support team (whole cohort)</li>
+                <li><code>admin@demo.local</code>: administrator</li>
+            </ul>
+        </section>
+    }
+</div>
