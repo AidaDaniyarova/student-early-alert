@@ -77,6 +77,13 @@ else
                 </tbody>
             </table>
         </div>
+        @if (_data.Alerts.Count < _data.MatchingAlerts)
+        {
+            <p>
+                Showing @_data.Alerts.Count of @_data.MatchingAlerts.
+                <button class="btn btn-link p-0 align-baseline" @onclick="ShowMoreAsync">Show 50 more</button>
+            </p>
+        }
     }
 }
 
@@ -94,6 +101,13 @@ else
     private CancellationTokenSource _cts = new();
 
     private AlertSeverity? MinimumSeverity { get; set; }
+    private int _take = 50;
+
+    private async Task ShowMoreAsync()
+    {
+        _take += 50;
+        await RefreshAsync();
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -127,7 +141,7 @@ else
 
     private async Task RefreshAsync()
     {
-        _data = await WithDispatcher(d => d.QueryAsync(new GetTutorDashboardQuery(_tutorId, MinimumSeverity)));
+        _data = await WithDispatcher(d => d.QueryAsync(new GetTutorDashboardQuery(_tutorId, MinimumSeverity, _take)));
         _lastRefresh = DateTime.UtcNow;
         StateHasChanged();
     }

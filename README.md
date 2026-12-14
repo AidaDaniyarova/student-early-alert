@@ -62,6 +62,43 @@ curl -H "X-Api-Key: local-demo-key" http://localhost:8080/api/v1/students/260000
 Without Docker: start SQL Server on `localhost:1433`, then `dotnet run --project src/EarlyAlert.Web`
 (the Development settings migrate and seed automatically).
 
+## Performance
+
+Measured at 5,000 students before and after tuning (details, method and trade-offs in
+[ADR 3](docs/adr/0003-performance.md)):
+
+| Page | Median before | Median after | Transfer before → after |
+|---|---|---|---|
+| Student list | 12.7 ms | 6.1 ms | 41.4 KB → 2.5 KB |
+| Reports | 34.5 ms | 1.9 ms | 6.6 KB → 2.1 KB |
+| Tutor dashboard | 20.1 ms | 15.6 ms | 115.2 KB → 5.7 KB |
+
+Changes: report caching (decorator over the Dapper service), Brotli/gzip response compression, windowed
+pagination, a covering index for the student list, and quieter SQL logging. MiniProfiler shows timings and
+every SQL statement to admins (`/profiler/results-index`).
+
+## Deployment
+
+```
+push to main ──► CI (build, tests, migrations check, Docker smoke test)
+                  └─ on success ──► Deploy
+                                     ├─ image: build and push to ghcr.io
+                                     └─ azure: dotnet publish ──► App Service (OIDC login) ──► /health smoke test
+```
+
+- **Hosting:** Azure App Service (Linux, F1 free) and Azure SQL Database (serverless, free offer). Both cold-start
+  after idle time, so the first request of the day can take a while.
+- **No stored cloud secrets:** GitHub Actions signs in to Azure with OpenID Connect; the SQL connection string and
+  API key live only in App Service configuration.
+- **Infrastructure:** [`infra/azure-setup.sh`](infra/azure-setup.sh) creates everything with the Azure CLI
+  (run it once in Azure Cloud Shell). Schema changes ship as EF Core migrations applied on start-up.
+
+## Architecture decisions
+
+- [ADR 1: layered architecture](docs/adr/0001-layered-architecture.md)
+- [ADR 2: CQRS without MediatR](docs/adr/0002-cqrs-without-mediatr.md)
+- [ADR 3: performance](docs/adr/0003-performance.md)
+
 ## Tests and CI
 
 ```bash
@@ -76,5 +113,5 @@ full stack against SQL Server and calls `/health`.
 
 - [x] Step 1: solution structure, data model, migrations, roles, Docker, CI
 - [x] Step 2: alert generation and tutor notes (commands), Blazor Server tutor dashboard, import Web API, Dapper/T-SQL reports, SASS
-- [ ] Step 3: performance (caching, compression, MiniProfiler), deploy to Azure App Service + Azure SQL with CD
+- [x] Step 3: performance (caching, compression, MiniProfiler), deploy to Azure App Service + Azure SQL with CD
 - [ ] Step 4: documentation (architecture decisions, GDPR data handling), screenshots, live demo link
