@@ -22,8 +22,17 @@ SQL_ADMIN="earlyalertadmin"
 SQL_PASSWORD="$(openssl rand -base64 24 | tr -d '/+=')Aa1!"
 API_KEY="$(openssl rand -hex 24)"
 
-echo "==> Checking that App Service offers .NET 10 on Linux"
-az webapp list-runtimes --os linux -o tsv | grep -q "DOTNETCORE:10.0" || { echo "DOTNETCORE:10.0 runtime not available"; exit 1; }
+echo "==> Choosing the .NET runtime for App Service on Linux"
+# The CLI prints runtimes as e.g. "DOTNETCORE:10.0" or "DOTNETCORE|10.0" depending on its version.
+RUNTIMES="$(az webapp list-runtimes --os linux -o json 2>/dev/null || true)"
+if echo "$RUNTIMES" | grep -qiE 'DOTNETCORE[:|]10\.0'; then
+  RUNTIME="DOTNETCORE:10.0"
+else
+  echo "    .NET 10 is not listed by this CLI version; available .NET runtimes:"
+  echo "$RUNTIMES" | grep -ioE 'DOTNETCORE[:|][0-9.]+' | sort -u | sed 's/^/      /'
+  RUNTIME="${RUNTIME:-DOTNETCORE:10.0}"
+  echo "    Trying $RUNTIME anyway (override with RUNTIME=...)."
+fi
 
 echo "==> Resource group $RG in $LOCATION"
 az group create -n "$RG" -l "$LOCATION" -o none
@@ -38,7 +47,7 @@ az sql db create -g "$RG" -s "$SQL_SERVER" -n "$DB" \
 
 echo "==> App Service plan (F1 Linux) and web app $APP"
 az appservice plan create -g "$RG" -n "plan-$APP" --is-linux --sku F1 -l "$LOCATION" -o none
-az webapp create -g "$RG" -p "plan-$APP" -n "$APP" --runtime "DOTNETCORE:10.0" -o none
+az webapp create -g "$RG" -p "plan-$APP" -n "$APP" --runtime "$RUNTIME" -o none
 az webapp update -g "$RG" -n "$APP" --https-only true -o none
 az webapp config set -g "$RG" -n "$APP" --min-tls-version 1.2 --ftps-state Disabled --health-check-path /health -o none
 
@@ -54,20 +63,31 @@ az webapp config appsettings set -g "$RG" -n "$APP" -o none --settings \
 echo "==> Deployment identity for GitHub Actions (OIDC)"
 SUB_ID="$(az account show --query id -o tsv)"
 TENANT_ID="$(az account show --query tenantId -o tsv)"
-CLIENT_ID="$(az ad app create --display-name "github-$APP" --query appId -o tsv)"
-az ad sp create --id "$CLIENT_ID" -o none
-az ad app federated-credential create --id "$CLIENT_ID" -o none --parameters "{
-  \"name\": \"github-production\",
-  \"issuer\": \"https://token.actions.githubusercontent.com\",
-  \"subject\": \"repo:$REPO:environment:production\",
-  \"audiences\": [\"api://AzureADTokenExchange\"]
-}"
-APP_ID="$(az webapp show -g "$RG" -n "$APP" --query id -o tsv)"
-# Retry: a new service principal can take a few seconds to become visible to role assignments.
-for i in 1 2 3 4 5; do
-  az role assignment create --assignee "$CLIENT_ID" --role "Website Contributor" --scope "$APP_ID" -o none && break
-  sleep 10
-done
+CLIENT_ID=""
+if CLIENT_ID="$(az ad app create --display-name "github-$APP" --query appId -o tsv 2>/tmp/ad-error.txt)" && [ -n "$CLIENT_ID" ]; then
+  az ad sp create --id "$CLIENT_ID" -o none
+  az ad app federated-credential create --id "$CLIENT_ID" -o none --parameters "{
+    \"name\": \"github-production\",
+    \"issuer\": \"https://token.actions.githubusercontent.com\",
+    \"subject\": \"repo:$REPO:environment:production\",
+    \"audiences\": [\"api://AzureADTokenExchange\"]
+  }"
+  APP_ID="$(az webapp show -g "$RG" -n "$APP" --query id -o tsv)"
+  # Retry: a new service principal can take a few seconds to become visible to role assignments.
+  for i in 1 2 3 4 5; do
+    az role assignment create --assignee "$CLIENT_ID" --role "Website Contributor" --scope "$APP_ID" -o none && break
+    sleep 10
+  done
+else
+  # Some university tenants do not let students register applications. Fall back to a publish profile,
+  # which the person stores as a GitHub secret themselves.
+  echo "    Could not create an app registration ($(head -c 200 /tmp/ad-error.txt))."
+  echo "    Falling back to a publish profile."
+  CLIENT_ID=""
+  az resource update -g "$RG" --namespace Microsoft.Web --resource-type basicPublishingCredentialsPolicies \
+    --parent "sites/$APP" -n scm --set properties.allow=true -o none
+  az webapp deployment list-publishing-profiles -g "$RG" -n "$APP" --xml > publish-profile.xml
+fi
 
 cat <<OUT
 
@@ -80,6 +100,15 @@ AZURE_WEBAPP_NAME=$APP
 AZURE_RESOURCE_GROUP=$RG
 URL=https://$APP.azurewebsites.net
 ----------------------------------------------------------------
-To remove everything later: az group delete -n $RG --yes && az ad app delete --id $CLIENT_ID
+To remove everything later: az group delete -n $RG --yes ${CLIENT_ID:+&& az ad app delete --id $CLIENT_ID}
 The integration API key is in App Service > $APP > Environment variables > Integration__ApiKey.
 OUT
+
+if [ -z "$CLIENT_ID" ]; then
+  cat <<OUT2
+ONE MORE STEP (publish profile fallback): run  cat publish-profile.xml  and copy ALL of it into a new
+GitHub secret named AZURE_WEBAPP_PUBLISH_PROFILE:
+https://github.com/$REPO/settings/secrets/actions/new
+This one IS secret: paste it only into GitHub, not into chat. Then delete the file: rm publish-profile.xml
+OUT2
+fi
