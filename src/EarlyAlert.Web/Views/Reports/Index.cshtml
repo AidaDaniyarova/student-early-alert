@@ -1,0 +1,51 @@
+@model (IReadOnlyList<EarlyAlert.Application.Reports.ModuleAttendanceReportRow> Modules, IReadOnlyList<EarlyAlert.Application.Reports.ProgrammeRiskReportRow> Programmes)
+@{
+    ViewData["Title"] = "Reports";
+}
+
+<h1>Reports</h1>
+<p class="text-muted">Academic year @ViewData["AcademicYear"]. Queries are hand-written T-SQL run through Dapper.</p>
+
+<h2 class="h4 mt-4">Attendance by module</h2>
+<div class="table-responsive">
+    <table class="table">
+        <thead>
+            <tr><th scope="col">Rank (lowest first)</th><th scope="col">Module</th><th scope="col">Students</th><th scope="col">Sessions</th><th scope="col">Attendance</th><th scope="col">Students below 70%</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var r in Model.Modules)
+        {
+            <tr>
+                <td>@r.RankInYear</td>
+                <th scope="row">@r.ModuleCode <span class="fw-normal">@r.ModuleTitle</span></th>
+                <td>@r.Students</td>
+                <td>@r.Sessions</td>
+                <td>@r.AttendanceRate.ToString("P1")</td>
+                <td>@r.StudentsBelow70</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+<h2 class="h4 mt-4">Students at risk by programme</h2>
+<div class="table-responsive">
+    <table class="table">
+        <thead>
+            <tr><th scope="col">Programme</th><th scope="col">Year</th><th scope="col">Students</th><th scope="col">With open alerts</th><th scope="col">High alerts</th><th scope="col">% at risk</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var r in Model.Programmes)
+        {
+            <tr>
+                <th scope="row">@r.Programme</th>
+                <td>@r.YearOfStudy</td>
+                <td>@r.Students</td>
+                <td>@r.StudentsWithOpenAlerts</td>
+                <td>@r.HighAlerts</td>
+                <td>@r.PercentAtRisk.ToString("0.0")%</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

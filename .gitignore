@@ -480,3 +480,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Compiled from Styles/*.scss at build time
+src/EarlyAlert.Web/wwwroot/css/site.css
+src/EarlyAlert.Web/wwwroot/css/site.css.map

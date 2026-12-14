@@ -1,0 +1,160 @@
+@page "/dashboard"
+@attribute [Authorize(Roles = "Admin,Tutor,StudentSupport")]
+@implements IAsyncDisposable
+@using System.Security.Claims
+@using EarlyAlert.Application.Abstractions
+@using EarlyAlert.Application.Alerts
+@using EarlyAlert.Application.Dashboard
+@using EarlyAlert.Domain.Entities
+@inject IServiceScopeFactory Scopes
+
+<PageTitle>Dashboard - Student Early Alert</PageTitle>
+
+<h1>@(_cohortView ? "Cohort dashboard" : "My tutees")</h1>
+<p class="text-muted" aria-live="polite">
+    Updated @_lastRefresh.ToLocalTime().ToString("HH:mm:ss"), refreshes every minute.
+    @if (_status is not null) { <span class="ms-2 text-success">@_status</span> }
+</p>
+
+@if (_data is null)
+{
+    <p>Loading…</p>
+}
+else
+{
+    <div class="stat-row" role="list">
+        <div class="stat" role="listitem"><span class="stat__value">@_data.Students</span><span class="stat__label">Students</span></div>
+        <div class="stat" role="listitem"><span class="stat__value">@_data.StudentsAtRisk</span><span class="stat__label">With open alerts</span></div>
+        <div class="stat stat--high" role="listitem"><span class="stat__value">@_data.High</span><span class="stat__label">High</span></div>
+        <div class="stat stat--medium" role="listitem"><span class="stat__value">@_data.Medium</span><span class="stat__label">Medium</span></div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 align-items-end my-3">
+        <div>
+            <label for="severity" class="form-label">Show</label>
+            <select id="severity" class="form-select" @bind="MinimumSeverity" @bind:after="RefreshAsync">
+                <option value="">All open alerts</option>
+                <option value="@AlertSeverity.Medium">Medium and high</option>
+                <option value="@AlertSeverity.High">High only</option>
+            </select>
+        </div>
+        <button class="btn btn-outline-primary" @onclick="RefreshAsync" disabled="@_busy">Refresh</button>
+        @if (_canRunAssessment)
+        {
+            <button class="btn btn-primary" @onclick="RunAssessmentAsync" disabled="@_busy">Re-run risk assessment</button>
+        }
+    </div>
+
+    @if (_data.Alerts.Count == 0)
+    {
+        <p>No open alerts match this filter.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <caption class="visually-hidden">Open alerts, highest severity first</caption>
+                <thead>
+                    <tr><th scope="col">Severity</th><th scope="col">Student</th><th scope="col">Reason</th><th scope="col">Raised</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in _data.Alerts)
+                    {
+                        <tr @key="a.AlertId">
+                            <td><span class="severity severity--@a.Severity.ToString().ToLowerInvariant()">@a.Severity</span></td>
+                            <td><a href="/Students/Details/@a.StudentId">@a.StudentName</a><small class="d-block text-muted">@a.StudentNumber</small></td>
+                            <td>@a.Reason @if (a.Status == AlertStatus.Acknowledged) { <small class="text-muted">(acknowledged)</small> }</td>
+                            <td>@a.RaisedAtUtc.ToString("d MMM")</td>
+                            <td class="text-nowrap">
+                                @if (a.Status == AlertStatus.Open)
+                                {
+                                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => SetStatusAsync(a.AlertId, AlertStatus.Acknowledged)">Acknowledge</button>
+                                }
+                                <button class="btn btn-sm btn-outline-success" @onclick="() => SetStatusAsync(a.AlertId, AlertStatus.Resolved)">Resolve</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = null!;
+
+    private TutorDashboard? _data;
+    private string? _tutorId;
+    private bool _cohortView;
+    private bool _canRunAssessment;
+    private bool _busy;
+    private string? _status;
+    private DateTime _lastRefresh = DateTime.UtcNow;
+    private PeriodicTimer? _timer;
+    private CancellationTokenSource _cts = new();
+
+    private AlertSeverity? MinimumSeverity { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthState).User;
+        _cohortView = user.IsInRole("Admin") || user.IsInRole("StudentSupport");
+        _canRunAssessment = _cohortView;
+        _tutorId = _cohortView ? null : user.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        await RefreshAsync();
+        _ = AutoRefreshAsync();
+    }
+
+    private async Task AutoRefreshAsync()
+    {
+        _timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        try
+        {
+            while (await _timer.WaitForNextTickAsync(_cts.Token))
+                await InvokeAsync(RefreshAsync);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    // A Blazor Server circuit lives as long as the browser tab, so each operation gets its own
+    // DI scope (and DbContext) instead of holding one context open for the whole session.
+    private async Task<T> WithDispatcher<T>(Func<IDispatcher, Task<T>> action)
+    {
+        await using var scope = Scopes.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<IDispatcher>());
+    }
+
+    private async Task RefreshAsync()
+    {
+        _data = await WithDispatcher(d => d.QueryAsync(new GetTutorDashboardQuery(_tutorId, MinimumSeverity)));
+        _lastRefresh = DateTime.UtcNow;
+        StateHasChanged();
+    }
+
+    private async Task SetStatusAsync(int alertId, AlertStatus status)
+    {
+        await WithDispatcher(d => d.SendAsync(new ChangeAlertStatusCommand(alertId, status, _tutorId)));
+        _status = $"Alert {status.ToString().ToLowerInvariant()}.";
+        await RefreshAsync();
+    }
+
+    private async Task RunAssessmentAsync()
+    {
+        _busy = true;
+        try
+        {
+            var summary = await WithDispatcher(d => d.SendAsync(new RunRiskAssessmentCommand()));
+            _status = $"Assessed {summary.StudentsEvaluated} students: {summary.Raised} raised, {summary.Updated} updated, {summary.AutoResolved} resolved.";
+            await RefreshAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _cts.CancelAsync();
+        _timer?.Dispose();
+        _cts.Dispose();
+    }
+}

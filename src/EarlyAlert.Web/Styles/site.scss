@@ -1,0 +1,24 @@
+@use "tokens" as *;
+@use "mixins" as *;
+@use "components";
+
+html {
+  position: relative;
+  min-height: 100%;
+  font-size: 14px;
+  @include from($breakpoint-md) { font-size: 16px; }
+}
+
+body { margin-bottom: 60px; }
+
+a, .btn, .form-control, .form-select, .form-check-input {
+  @include focus-visible-ring;
+}
+
+// Bootstrap's muted grey is below AA contrast on white at small sizes.
+.text-muted { color: $color-muted !important; }
+
+.student-header { margin-bottom: $space * 1.5; }
+
+// Blazor moves focus to the page heading after navigation (for screen readers); no visible box needed.
+h1:focus { outline: none; }
