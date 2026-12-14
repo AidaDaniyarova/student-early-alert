@@ -1,0 +1,30 @@
+@inherits LayoutComponentBase
+
+<header>
+    <nav class="navbar navbar-expand-sm navbar-light bg-white border-bottom box-shadow mb-3" aria-label="Main">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">Student Early Alert</a>
+            <ul class="navbar-nav flex-grow-1">
+                <li class="nav-item"><a class="nav-link text-dark" href="/Students">Students</a></li>
+                <li class="nav-item"><a class="nav-link text-dark active" aria-current="page" href="/dashboard">Dashboard</a></li>
+                <AuthorizeView Roles="Admin,StudentSupport">
+                    <li class="nav-item"><a class="nav-link text-dark" href="/Reports">Reports</a></li>
+                </AuthorizeView>
+            </ul>
+            <AuthorizeView>
+                <span class="navbar-text me-2">@context.User.Identity?.Name</span>
+                <form method="post" action="Identity/Account/Logout?returnUrl=/" class="d-inline">
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-link nav-link text-dark">Logout</button>
+                </form>
+            </AuthorizeView>
+        </div>
+    </nav>
+</header>
+<div class="container">
+    <main class="pb-3">@Body</main>
+</div>
+
+<div id="blazor-error-ui" role="alert">
+    Something went wrong. <a href="" class="reload">Reload</a>
+</div>

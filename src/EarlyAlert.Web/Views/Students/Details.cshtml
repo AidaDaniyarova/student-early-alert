@@ -1,0 +1,129 @@
+@model EarlyAlert.Web.Models.StudentDetailsViewModel
+@using EarlyAlert.Domain.Entities
+@{
+    var s = Model.Student;
+    ViewData["Title"] = s.FullName;
+    string SeverityClass(AlertSeverity sev) => sev switch
+    {
+        AlertSeverity.High => "severity severity--high",
+        AlertSeverity.Medium => "severity severity--medium",
+        _ => "severity severity--low"
+    };
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Students</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@s.FullName</li>
+    </ol>
+</nav>
+
+@if (TempData["Message"] is string message) { <div class="alert alert-success" role="status">@message</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+<header class="student-header">
+    <h1>@s.FullName</h1>
+    <p class="text-muted mb-0">@s.StudentNumber · @s.Programme · Year @s.YearOfStudy · <a href="mailto:@s.Email">@s.Email</a></p>
+</header>
+
+<div class="row g-4">
+    <section class="col-lg-7" aria-labelledby="alerts-heading">
+        <h2 id="alerts-heading" class="h4">Alerts</h2>
+        @if (!s.Alerts.Any())
+        {
+            <p>No alerts. This student is engaging well.</p>
+        }
+        <ul class="list-unstyled alert-list">
+            @foreach (var a in s.Alerts)
+            {
+                <li class="alert-card @(a.Status == AlertStatus.Resolved ? "alert-card--resolved" : "")">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div>
+                            <span class="@SeverityClass(a.Severity)">@a.Severity</span>
+                            <strong class="ms-1">@a.RuleCode.Replace('_', ' ')</strong>
+                            <p class="mb-1">@a.Reason</p>
+                            <small class="text-muted">Raised @a.RaisedAtUtc.ToString("d MMM yyyy") · @a.Status</small>
+                        </div>
+                        @if (a.Status != AlertStatus.Resolved)
+                        {
+                            <form method="post" asp-action="ChangeAlertStatus" asp-route-id="@s.Id" class="d-flex gap-1">
+                                <input type="hidden" name="alertId" value="@a.Id" />
+                                @if (a.Status == AlertStatus.Open)
+                                {
+                                    <button class="btn btn-sm btn-outline-secondary" name="status" value="@AlertStatus.Acknowledged">Acknowledge</button>
+                                }
+                                <button class="btn btn-sm btn-outline-success" name="status" value="@AlertStatus.Resolved">Resolve</button>
+                            </form>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+
+        <h2 class="h4 mt-4">Modules</h2>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr><th scope="col">Module</th><th scope="col">Attendance</th><th scope="col">Assessments</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var m in s.Modules)
+                {
+                    <tr>
+                        <th scope="row">@m.Code <span class="fw-normal">@m.Title</span></th>
+                        <td>
+                            @if (m.AttendanceRate is { } rate)
+                            {
+                                <span class="@(rate < 0.7m ? "text-danger fw-semibold" : "")">@rate.ToString("P0")</span>
+                                <small class="text-muted d-block">@m.Attended of @m.Sessions, @m.Absent absent</small>
+                            }
+                        </td>
+                        <td>
+                            @foreach (var mark in m.Marks)
+                            {
+                                <div>
+                                    @mark.Title:
+                                    @if (mark.Mark is { } value) { <span class="@(value < 40 ? "text-danger fw-semibold" : "")">@value.ToString("0")%</span> }
+                                    else if (mark.Submitted) { <span>submitted</span> }
+                                    else if (mark.DueDate < DateOnly.FromDateTime(DateTime.UtcNow)) { <span class="text-danger fw-semibold">not submitted</span> }
+                                    else { <span class="text-muted">due @mark.DueDate.ToString("d MMM")</span> }
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="col-lg-5" aria-labelledby="notes-heading">
+        <h2 id="notes-heading" class="h4">Tutor notes</h2>
+        <form method="post" asp-action="AddNote" asp-route-id="@s.Id" class="mb-4">
+            <div class="mb-2">
+                <label asp-for="NewNote.Content" class="form-label"></label>
+                <textarea asp-for="NewNote.Content" class="form-control" rows="4" maxlength="4000"></textarea>
+                <span asp-validation-for="NewNote.Content" class="text-danger"></span>
+            </div>
+            <div class="mb-2">
+                <label asp-for="NewNote.MeetingDate" class="form-label"></label>
+                <input asp-for="NewNote.MeetingDate" class="form-control" type="date" />
+            </div>
+            <button class="btn btn-primary" type="submit">Save note</button>
+        </form>
+
+        @foreach (var n in s.Notes)
+        {
+            <article class="note">
+                <p class="mb-1">@n.Content</p>
+                <small class="text-muted">
+                    @(Model.Authors.TryGetValue(n.AuthorId, out var author) ? author : "Unknown")
+                    · @n.CreatedAtUtc.ToString("d MMM yyyy")
+                    @if (n.MeetingDate is { } md) { <text>· met on @md.ToString("d MMM")</text> }
+                </small>
+            </article>
+        }
+    </section>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

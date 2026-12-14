@@ -1,0 +1,19 @@
+@use "tokens" as *;
+
+@mixin from($breakpoint) {
+  @media (min-width: $breakpoint) { @content; }
+}
+
+@mixin card {
+  border: 1px solid $color-border;
+  border-radius: $radius;
+  padding: $space * 0.75 $space;
+  background: #fff;
+}
+
+@mixin focus-visible-ring {
+  &:focus-visible {
+    outline: 3px solid $focus-ring;
+    outline-offset: 2px;
+  }
+}

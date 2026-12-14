@@ -1,0 +1,70 @@
+@use "sass:list";
+@use "tokens" as *;
+@use "mixins" as *;
+
+// Severity badge, generated for each level from one map.
+$severities: (
+  "high": ($color-high, $color-high-bg),
+  "medium": ($color-medium, $color-medium-bg),
+  "low": ($color-low, $color-low-bg),
+);
+
+.severity {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid currentColor;
+
+  @each $name, $pair in $severities {
+    &--#{$name} {
+      color: list.nth($pair, 1);
+      background: list.nth($pair, 2);
+    }
+  }
+}
+
+.alert-list { display: grid; gap: $space * 0.75; }
+
+.alert-card {
+  @include card;
+  &--resolved { opacity: 0.65; }
+}
+
+.note {
+  @include card;
+  margin-bottom: $space * 0.75;
+  > p { white-space: pre-line; }
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: $space;
+  @include from($breakpoint-md) { grid-template-columns: repeat(4, 1fr); }
+}
+
+.stat {
+  @include card;
+  display: flex;
+  flex-direction: column;
+
+  &__value { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+  &__label { color: $color-muted; }
+
+  &--high .stat__value { color: $color-high; }
+  &--medium .stat__value { color: $color-medium; }
+}
+
+#blazor-error-ui {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  padding: $space * 0.6 $space;
+  background: $color-high-bg;
+  color: $color-high;
+  z-index: 1000;
+}

@@ -50,7 +50,7 @@ public sealed class LowAttendanceRule(decimal warnBelow = 0.70m, decimal highBel
         if (rate < warnBelow)
         {
             var severity = rate < highBelow ? AlertSeverity.High : AlertSeverity.Medium;
-            yield return new RiskFlag(Code, severity, $"Attendance is {rate:P0} across {counted.Count} sessions.");
+            yield return new RiskFlag(Code, severity, $"Attendance is {rate * 100:0}% across {counted.Count} sessions.");
         }
     }
 }

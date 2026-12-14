@@ -1,0 +1,17 @@
+// Design tokens: one place for colours and spacing used across MVC views and Blazor components.
+// Severity colours meet WCAG 2.1 AA contrast (4.5:1) against their text colour.
+$color-high: #b42318;
+$color-high-bg: #fde8e6;
+$color-medium: #8a5300;
+$color-medium-bg: #fff4dc;
+$color-low: #175cd3;
+$color-low-bg: #e6efff;
+$color-ok: #067647;
+$color-border: #dee2e6;
+$color-muted: #5f6b7a;
+$focus-ring: #1b6ef3;
+
+$radius: 0.5rem;
+$space: 1rem;
+
+$breakpoint-md: 768px;

@@ -2,15 +2,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Restore first so the dependency layer is cached between code changes.
-COPY StudentEarlyAlert.slnx ./
-COPY src/EarlyAlert.Domain/EarlyAlert.Domain.csproj src/EarlyAlert.Domain/
-COPY src/EarlyAlert.Application/EarlyAlert.Application.csproj src/EarlyAlert.Application/
-COPY src/EarlyAlert.Infrastructure/EarlyAlert.Infrastructure.csproj src/EarlyAlert.Infrastructure/
-COPY src/EarlyAlert.Web/EarlyAlert.Web.csproj src/EarlyAlert.Web/
-RUN dotnet restore src/EarlyAlert.Web/EarlyAlert.Web.csproj
-
+# Restore needs the full source: the SDK only adds Blazor's framework assets
+# (blazor.web.js) when it can see the .razor components at restore time.
+COPY StudentEarlyAlert.slnx global.json ./
 COPY src/ src/
+RUN dotnet restore src/EarlyAlert.Web/EarlyAlert.Web.csproj
 RUN dotnet publish src/EarlyAlert.Web/EarlyAlert.Web.csproj -c Release -o /app --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

@@ -42,7 +42,7 @@
         };
         <tr>
             <td>@s.StudentNumber</td>
-            <td>@s.FullName</td>
+            <td><a asp-action="Details" asp-route-id="@s.Id">@s.FullName</a></td>
             <td>@s.Programme</td>
             <td>@s.YearOfStudy</td>
             <td><span class="badge @badge">@(s.OpenAlerts == 0 ? "None" : $"{s.OpenAlerts} ({s.HighestOpenSeverity})")</span></td>

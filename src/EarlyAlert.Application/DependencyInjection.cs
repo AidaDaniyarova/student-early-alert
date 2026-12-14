@@ -9,6 +9,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<IDispatcher, Dispatcher>();
+        services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton(RiskEngine.Default());
 
         // Register every command and query handler in this assembly.
