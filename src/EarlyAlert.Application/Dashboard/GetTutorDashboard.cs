@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore;
 namespace EarlyAlert.Application.Dashboard;
 
 /// <summary>Open alerts for a tutor's tutees (or the whole cohort when TutorId is null).</summary>
-public sealed record GetTutorDashboardQuery(string? TutorId, AlertSeverity? MinimumSeverity = null) : IQuery<TutorDashboard>;
+public sealed record GetTutorDashboardQuery(string? TutorId, AlertSeverity? MinimumSeverity = null, int Take = 50) : IQuery<TutorDashboard>;
 
-public sealed record TutorDashboard(int Students, int StudentsAtRisk, int High, int Medium, int Low, IReadOnlyList<DashboardAlert> Alerts);
+public sealed record TutorDashboard(int Students, int StudentsAtRisk, int High, int Medium, int Low, int MatchingAlerts, IReadOnlyList<DashboardAlert> Alerts);
 
 public sealed record DashboardAlert(
     int AlertId, int StudentId, string StudentNumber, string StudentName, string RuleCode,
@@ -30,7 +30,7 @@ public sealed class GetTutorDashboardHandler(IApplicationDbContext db) : IQueryH
         var filtered = query.MinimumSeverity is { } min ? open.Where(a => a.Severity >= min) : open;
         var alerts = await filtered
             .OrderByDescending(a => a.Severity).ThenBy(a => a.Status).ThenByDescending(a => a.RaisedAtUtc)
-            .Take(200)
+            .Take(Math.Clamp(query.Take, 1, 500))
             .Select(a => new DashboardAlert(a.Id, a.StudentId, a.Student.StudentNumber,
                 a.Student.FirstName + " " + a.Student.LastName, a.RuleCode, a.Severity, a.Status, a.Reason, a.RaisedAtUtc))
             .ToListAsync(ct);
@@ -39,6 +39,7 @@ public sealed class GetTutorDashboardHandler(IApplicationDbContext db) : IQueryH
             await students.CountAsync(ct),
             await open.Select(a => a.StudentId).Distinct().CountAsync(ct),
             Count(AlertSeverity.High), Count(AlertSeverity.Medium), Count(AlertSeverity.Low),
+            counts.Where(c => query.MinimumSeverity is null || c.Key >= query.MinimumSeverity).Sum(c => c.Count),
             alerts);
     }
 }

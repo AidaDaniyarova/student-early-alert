@@ -17,6 +17,8 @@ public class StudentConfiguration : IEntityTypeConfiguration<Student>
         b.Property(s => s.Programme).HasMaxLength(150);
         b.Property(s => s.PersonalTutorId).HasMaxLength(450);
         b.HasIndex(s => new { s.PersonalTutorId, s.IsActive });
+        // Matches the student list: WHERE IsActive = 1 ORDER BY LastName, FirstName (keyed paging without a sort).
+        b.HasIndex(s => new { s.IsActive, s.LastName, s.FirstName });
         b.HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.PersonalTutorId).OnDelete(DeleteBehavior.SetNull);
         b.Ignore(s => s.FullName);
         b.ToTable(t => t.HasCheckConstraint("CK_Student_Year", "[YearOfStudy] BETWEEN 0 AND 7"));

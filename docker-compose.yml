@@ -27,6 +27,7 @@ services:
       ConnectionStrings__DefaultConnection: "Server=db,1433;Database=EarlyAlert;User Id=sa;Password=${SA_PASSWORD:-Local!Dev2026};TrustServerCertificate=True"
       Database__MigrateOnStartup: "true"
       Database__SeedDemoData: "true"
+      DemoData__Students: "${DEMO_STUDENTS:-90}"
       Integration__ApiKey: "${API_KEY:-local-demo-key}"
     ports:
       - "8080:8080"

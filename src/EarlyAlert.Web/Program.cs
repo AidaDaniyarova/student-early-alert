@@ -41,6 +41,26 @@ builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) =>
     return Task.CompletedTask;
 }));
 
+// Compress dynamic responses (HTML, JSON). Static files are pre-compressed at build time by MapStaticAssets.
+builder.Services.AddResponseCompression(o =>
+{
+    o.EnableForHttps = true; // see docs/adr/0003-performance.md for the BREACH trade-off
+    o.Providers.Add<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProvider>();
+    o.Providers.Add<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProvider>();
+});
+builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProviderOptions>(o =>
+    o.Level = System.IO.Compression.CompressionLevel.Fastest);
+
+// MiniProfiler: per-request timings and every SQL statement, visible to admins only (corner widget + /profiler/results-index).
+builder.Services.AddMiniProfiler(o =>
+{
+    o.RouteBasePath = "/profiler";
+    o.ShouldProfile = req => req.HttpContext.User.IsInRole(Roles.Admin);
+    o.ResultsAuthorize = req => req.HttpContext.User.IsInRole(Roles.Admin);
+    o.ResultsListAuthorize = req => req.HttpContext.User.IsInRole(Roles.Admin);
+    o.ColorScheme = StackExchange.Profiling.ColorScheme.Auto;
+}).AddEntityFramework();
+
 if (builder.Configuration.GetValue("RiskAssessment:Enabled", true))
     builder.Services.AddHostedService<RiskAssessmentWorker>();
 
@@ -67,11 +87,13 @@ else
 }
 
 // UK university: format dates and numbers as en-GB regardless of the server's locale.
+app.UseResponseCompression();
 app.UseRequestLocalization("en-GB");
 app.UseHttpsRedirection();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiniProfiler(); // after authentication, so ShouldProfile can see the user's roles
 app.UseAntiforgery();
 
 app.MapStaticAssets();

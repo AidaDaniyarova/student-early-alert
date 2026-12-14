@@ -231,6 +231,8 @@ namespace EarlyAlert.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PersonalTutorId", "IsActive");
 
+                    b.HasIndex("IsActive", "LastName", "FirstName");
+
                     b.ToTable("Students", t =>
                         {
                             t.HasCheckConstraint("CK_Student_Year", "[YearOfStudy] BETWEEN 0 AND 7");

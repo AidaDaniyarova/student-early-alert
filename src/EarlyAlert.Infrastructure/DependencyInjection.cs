@@ -19,7 +19,11 @@ public static class DependencyInjection
 
         // Identity itself is registered by the web host (it owns the UI); stores live in AppDbContext.
         services.AddScoped<DemoDataSeeder>();
-        services.AddScoped<EarlyAlert.Application.Reports.IReportingService, Reporting.DapperReportingService>();
+        services.AddMemoryCache();
+        services.AddScoped<Reporting.DapperReportingService>();
+        services.AddScoped<EarlyAlert.Application.Reports.IReportingService>(sp => new Reporting.CachedReportingService(
+            sp.GetRequiredService<Reporting.DapperReportingService>(),
+            sp.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>()));
         return services;
     }
 }

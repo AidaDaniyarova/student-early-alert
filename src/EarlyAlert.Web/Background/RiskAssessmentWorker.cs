@@ -18,10 +18,12 @@ public sealed class RiskAssessmentWorker(IServiceScopeFactory scopes, IConfigura
             {
                 await using var scope = scopes.CreateAsyncScope();
                 var dispatcher = scope.ServiceProvider.GetRequiredService<IDispatcher>();
+                var started = System.Diagnostics.Stopwatch.GetTimestamp();
                 var summary = await dispatcher.SendAsync(new RunRiskAssessmentCommand(), stoppingToken);
                 logger.LogInformation(
-                    "Risk assessment: {Evaluated} students, {Raised} raised, {Updated} updated, {Resolved} auto-resolved",
-                    summary.StudentsEvaluated, summary.Raised, summary.Updated, summary.AutoResolved);
+                    "Risk assessment: {Evaluated} students, {Raised} raised, {Updated} updated, {Resolved} auto-resolved in {ElapsedMs:0} ms",
+                    summary.StudentsEvaluated, summary.Raised, summary.Updated, summary.AutoResolved,
+                    System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

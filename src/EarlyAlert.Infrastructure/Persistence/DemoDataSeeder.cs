@@ -2,6 +2,7 @@ using EarlyAlert.Domain.Entities;
 using EarlyAlert.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace EarlyAlert.Infrastructure.Persistence;
@@ -14,6 +15,7 @@ public class DemoDataSeeder(
     AppDbContext db,
     UserManager<ApplicationUser> users,
     RoleManager<IdentityRole> roles,
+    IConfiguration config,
     ILogger<DemoDataSeeder> logger)
 {
     public const string DemoPassword = "Demo!2026";
@@ -68,7 +70,9 @@ public class DemoDataSeeder(
 
         var programmes = new[] { "BSc Computer Science", "BSc Software Engineering", "BSc Data Science" };
         var students = new List<Student>();
-        for (var i = 0; i < 90; i++)
+        // 90 by default; set DemoData:Students higher (e.g. 5000) for load and performance testing.
+        var cohortSize = config.GetValue("DemoData:Students", 90);
+        for (var i = 0; i < cohortSize; i++)
         {
             var first = FirstNames[rng.Next(FirstNames.Length)];
             var last = LastNames[rng.Next(LastNames.Length)];
@@ -118,7 +122,9 @@ public class DemoDataSeeder(
             students.Add(student);
         }
         db.Students.AddRange(students);
+        db.ChangeTracker.AutoDetectChangesEnabled = false; // large cohorts: avoid O(n^2) change detection
         await db.SaveChangesAsync(ct);
+        db.ChangeTracker.AutoDetectChangesEnabled = true;
         logger.LogInformation("Seeded {Students} students and {Modules} modules", students.Count, modules.Count);
     }
 
