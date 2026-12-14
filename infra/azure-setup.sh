@@ -14,7 +14,10 @@ set -euo pipefail
 REPO="${REPO:-AidaDaniyarova/student-early-alert}"
 LOCATION="${LOCATION:-swedencentral}"  # uksouth refused new SQL servers on a student subscription
 RG="${RG:-rg-student-early-alert}"
-SUFFIX="${SUFFIX:-$(openssl rand -hex 3)}"
+# The suffix is remembered so a re-run after a failure continues with the same resources.
+SUFFIX_FILE="$HOME/.student-early-alert-suffix"
+SUFFIX="${SUFFIX:-$(cat "$SUFFIX_FILE" 2>/dev/null || openssl rand -hex 3)}"
+echo "$SUFFIX" > "$SUFFIX_FILE"
 APP="student-early-alert-$SUFFIX"
 SQL_SERVER="sql-early-alert-$SUFFIX"
 DB="EarlyAlert"
@@ -43,16 +46,27 @@ echo "==> Resource group $RG in $LOCATION"
 az group create -n "$RG" -l "$LOCATION" -o none
 
 echo "==> SQL server $SQL_SERVER and free database $DB"
-az sql server create -g "$RG" -n "$SQL_SERVER" -l "$LOCATION" -u "$SQL_ADMIN" -p "$SQL_PASSWORD" --minimal-tls-version 1.2 -o none
-az sql server firewall-rule create -g "$RG" -s "$SQL_SERVER" -n AllowAzureServices \
+if az sql server show -g "$RG" -n "$SQL_SERVER" -o none 2>/dev/null; then
+  echo "    exists, resetting its admin password so the app gets a known one"
+  az sql server update -g "$RG" -n "$SQL_SERVER" -p "$SQL_PASSWORD" -o none
+else
+  az sql server create -g "$RG" -n "$SQL_SERVER" -l "$LOCATION" -u "$SQL_ADMIN" -p "$SQL_PASSWORD" --minimal-tls-version 1.2 -o none
+fi
+# A new server can take a little while to become visible to other commands.
+for i in $(seq 1 30); do az sql server show -g "$RG" -n "$SQL_SERVER" -o none 2>/dev/null && break; sleep 10; done
+retry() { for i in 1 2 3 4 5 6; do "$@" && return 0; echo "    retrying in 15 s..."; sleep 15; done; return 1; }
+retry az sql server firewall-rule create -g "$RG" -s "$SQL_SERVER" -n AllowAzureServices \
   --start-ip-address 0.0.0.0 --end-ip-address 0.0.0.0 -o none
-az sql db create -g "$RG" -s "$SQL_SERVER" -n "$DB" \
-  --edition GeneralPurpose --compute-model Serverless --family Gen5 --capacity 2 \
-  --use-free-limit --free-limit-exhaustion-behavior AutoPause -o none
+if ! az sql db show -g "$RG" -s "$SQL_SERVER" -n "$DB" -o none 2>/dev/null; then
+  retry az sql db create -g "$RG" -s "$SQL_SERVER" -n "$DB" \
+    --edition GeneralPurpose --compute-model Serverless --family Gen5 --capacity 2 \
+    --use-free-limit --free-limit-exhaustion-behavior AutoPause -o none
+fi
 
 echo "==> App Service plan (F1 Linux) and web app $APP"
 az appservice plan create -g "$RG" -n "plan-$APP" --is-linux --sku F1 -l "$LOCATION" -o none
-az webapp create -g "$RG" -p "plan-$APP" -n "$APP" --runtime "$RUNTIME" -o none
+az webapp show -g "$RG" -n "$APP" -o none 2>/dev/null || \
+  az webapp create -g "$RG" -p "plan-$APP" -n "$APP" --runtime "$RUNTIME" -o none
 az webapp update -g "$RG" -n "$APP" --https-only true -o none
 az webapp config set -g "$RG" -n "$APP" --min-tls-version 1.2 --ftps-state Disabled -o none
 
@@ -68,9 +82,10 @@ az webapp config appsettings set -g "$RG" -n "$APP" -o none --settings \
 echo "==> Deployment identity for GitHub Actions (OIDC)"
 SUB_ID="$(az account show --query id -o tsv)"
 TENANT_ID="$(az account show --query tenantId -o tsv)"
-CLIENT_ID=""
-if CLIENT_ID="$(az ad app create --display-name "github-$APP" --query appId -o tsv 2>/tmp/ad-error.txt)" && [ -n "$CLIENT_ID" ]; then
-  az ad sp create --id "$CLIENT_ID" -o none
+CLIENT_ID="$(az ad app list --display-name "github-$APP" --query "[0].appId" -o tsv 2>/dev/null || true)"
+if [ -n "$CLIENT_ID" ] || { CLIENT_ID="$(az ad app create --display-name "github-$APP" --query appId -o tsv 2>/tmp/ad-error.txt)" && [ -n "$CLIENT_ID" ]; }; then
+  az ad sp show --id "$CLIENT_ID" -o none 2>/dev/null || az ad sp create --id "$CLIENT_ID" -o none
+  az ad app federated-credential list --id "$CLIENT_ID" --query "[?name=='github-production']" -o tsv | grep -q . || \
   az ad app federated-credential create --id "$CLIENT_ID" -o none --parameters "{
     \"name\": \"github-production\",
     \"issuer\": \"https://token.actions.githubusercontent.com\",
