@@ -12,7 +12,7 @@
 set -euo pipefail
 
 REPO="${REPO:-AidaDaniyarova/student-early-alert}"
-LOCATION="${LOCATION:-uksouth}"
+LOCATION="${LOCATION:-swedencentral}"  # uksouth refused new SQL servers on a student subscription
 RG="${RG:-rg-student-early-alert}"
 SUFFIX="${SUFFIX:-$(openssl rand -hex 3)}"
 APP="student-early-alert-$SUFFIX"
@@ -54,7 +54,7 @@ echo "==> App Service plan (F1 Linux) and web app $APP"
 az appservice plan create -g "$RG" -n "plan-$APP" --is-linux --sku F1 -l "$LOCATION" -o none
 az webapp create -g "$RG" -p "plan-$APP" -n "$APP" --runtime "$RUNTIME" -o none
 az webapp update -g "$RG" -n "$APP" --https-only true -o none
-az webapp config set -g "$RG" -n "$APP" --min-tls-version 1.2 --ftps-state Disabled --health-check-path /health -o none
+az webapp config set -g "$RG" -n "$APP" --min-tls-version 1.2 --ftps-state Disabled -o none
 
 CONN="Server=tcp:$SQL_SERVER.database.windows.net,1433;Database=$DB;User ID=$SQL_ADMIN;Password=$SQL_PASSWORD;Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;"
 az webapp config connection-string set -g "$RG" -n "$APP" -t SQLAzure --settings DefaultConnection="$CONN" -o none
