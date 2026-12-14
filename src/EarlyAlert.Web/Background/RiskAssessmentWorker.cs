@@ -1,9 +1,10 @@
 using EarlyAlert.Application.Abstractions;
 using EarlyAlert.Application.Alerts;
+using EarlyAlert.Application.DataProtection;
 
 namespace EarlyAlert.Web.Background;
 
-/// <summary>Runs the risk assessment shortly after start-up and then on a fixed interval.</summary>
+/// <summary>Runs the risk assessment and the data retention policy shortly after start-up and then on a fixed interval.</summary>
 public sealed class RiskAssessmentWorker(IServiceScopeFactory scopes, IConfiguration config, ILogger<RiskAssessmentWorker> logger)
     : BackgroundService
 {
@@ -24,6 +25,11 @@ public sealed class RiskAssessmentWorker(IServiceScopeFactory scopes, IConfigura
                     "Risk assessment: {Evaluated} students, {Raised} raised, {Updated} updated, {Resolved} auto-resolved in {ElapsedMs:0} ms",
                     summary.StudentsEvaluated, summary.Raised, summary.Updated, summary.AutoResolved,
                     System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+
+                var retentionYears = config.GetValue("DataProtection:RetentionYears", 6);
+                var anonymised = await dispatcher.SendAsync(new ApplyRetentionPolicyCommand(retentionYears), stoppingToken);
+                if (anonymised > 0)
+                    logger.LogInformation("Retention policy: anonymised {Count} former students (older than {Years} years)", anonymised, retentionYears);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

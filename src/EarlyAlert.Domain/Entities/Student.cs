@@ -11,6 +11,12 @@ public class Student
     public int YearOfStudy { get; set; }
     public bool IsActive { get; set; } = true;
 
+    /// <summary>When the student left (graduated or withdrew). Starts the data retention clock.</summary>
+    public DateTime? LeftAtUtc { get; set; }
+
+    /// <summary>Set once personal data has been removed under the retention policy.</summary>
+    public DateTime? AnonymisedAtUtc { get; set; }
+
     /// <summary>Identity user id of the personal academic tutor.</summary>
     public string? PersonalTutorId { get; set; }
 

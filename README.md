@@ -18,6 +18,8 @@ All people and data in the demo are synthetic.
 - **Reports:** attendance by module (ranked) and students at risk by programme, written in T-SQL and run with Dapper.
 - **Integration API:** minimal API with Swagger UI at `/swagger` to import attendance from another system and read a student's open alerts.
 - **Background job:** re-assesses every student on start-up and every 6 hours; alerts that no longer apply resolve themselves.
+- **Data protection:** students who leave are made read only, and after the retention period (6 years by default)
+  their record is anonymised and tutor notes are deleted. See [ADR 4](docs/adr/0004-data-protection.md).
 - Tutors see their own tutees only (checked on the server for every action); student support staff and admins see the whole cohort.
 - A rule-based risk engine raises alerts with a severity and a plain-English reason:
   - `CONSECUTIVE_ABSENCE`: 3 or more unauthorised absences in a row in a module
@@ -98,6 +100,7 @@ push to main ──► CI (build, tests, migrations check, Docker smoke test)
 - [ADR 1: layered architecture](docs/adr/0001-layered-architecture.md)
 - [ADR 2: CQRS without MediatR](docs/adr/0002-cqrs-without-mediatr.md)
 - [ADR 3: performance](docs/adr/0003-performance.md)
+- [ADR 4: personal data and retention](docs/adr/0004-data-protection.md)
 
 ## Tests and CI
 

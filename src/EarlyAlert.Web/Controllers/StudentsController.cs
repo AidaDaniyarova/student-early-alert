@@ -1,5 +1,6 @@
 using EarlyAlert.Application.Abstractions;
 using EarlyAlert.Application.Alerts;
+using EarlyAlert.Application.DataProtection;
 using EarlyAlert.Application.Notes;
 using EarlyAlert.Application.Students;
 using EarlyAlert.Domain.Entities;
@@ -73,6 +74,15 @@ public class StudentsController(IDispatcher dispatcher, UserManager<ApplicationU
             return NotFound();
         }
         TempData["Message"] = $"Alert marked as {status.ToString().ToLowerInvariant()}.";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.StudentSupport}")]
+    public async Task<IActionResult> RecordLeft(int id, CancellationToken ct)
+    {
+        await dispatcher.SendAsync(new RecordStudentLeftCommand(id), ct);
+        TempData["Message"] = "Recorded as left. Open alerts were closed; personal data will be anonymised after the retention period.";
         return RedirectToAction(nameof(Details), new { id });
     }
 

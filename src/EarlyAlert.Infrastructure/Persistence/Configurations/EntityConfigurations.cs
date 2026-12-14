@@ -21,6 +21,7 @@ public class StudentConfiguration : IEntityTypeConfiguration<Student>
         b.HasIndex(s => new { s.IsActive, s.LastName, s.FirstName });
         b.HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.PersonalTutorId).OnDelete(DeleteBehavior.SetNull);
         b.Ignore(s => s.FullName);
+        b.HasIndex(s => new { s.IsActive, s.LeftAtUtc }).HasFilter("[AnonymisedAtUtc] IS NULL");
         b.ToTable(t => t.HasCheckConstraint("CK_Student_Year", "[YearOfStudy] BETWEEN 0 AND 7"));
     }
 }

@@ -188,6 +188,9 @@ namespace EarlyAlert.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AnonymisedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -205,6 +208,9 @@ namespace EarlyAlert.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("LeftAtUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("PersonalTutorId")
                         .HasMaxLength(450)
@@ -228,6 +234,9 @@ namespace EarlyAlert.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StudentNumber")
                         .IsUnique();
+
+                    b.HasIndex("IsActive", "LeftAtUtc")
+                        .HasFilter("[AnonymisedAtUtc] IS NULL");
 
                     b.HasIndex("PersonalTutorId", "IsActive");
 
